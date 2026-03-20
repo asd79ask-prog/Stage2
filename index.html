@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>المرحلة 2 + 3 - التحليل المتكامل</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<style>
+body{font-family:Tahoma,Arial,sans-serif;background:#f3f4f6;margin:0;padding:12px;color:#111827}
+h1,h2,h3{margin:0 0 10px}
+.card{background:#fff;border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.box{border:1px solid #e5e7eb;border-radius:12px;padding:12px;background:#fafafa;margin-bottom:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px}
+input,select{padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff}
+button{padding:10px 16px;background:#2563eb;color:#fff;border:none;border-radius:8px;cursor:pointer}
+button.secondary{background:#475569}
+button.green{background:#059669}
+.small{font-size:12px;color:#64748b}
+.success{background:#dcfce7;color:#166534;padding:10px;border-radius:10px;margin:8px 0}
+.error{background:#fee2e2;color:#991b1b;padding:10px;border-radius:10px;margin:8px 0}
+.warn{background:#fef3c7;color:#92400e;padding:10px;border-radius:10px;margin:8px 0}
+.scroll{max-height:380px;overflow:auto;border:1px solid #e5e7eb;border-radius:12px}
+table{width:100%;border-collapse:collapse}
+th,td{border:1px solid #e5e7eb;padding:8px;text-align:center;font-size:13px;vertical-align:top}
+th{background:#f8fafc;position:sticky;top:0}
+.file-chip{display:inline-block;background:#f8fafc;border:1px solid #e5e7eb;border-radius:999px;padding:5px 9px;margin:3px;font-size:12px}
+.badge{display:inline-block;border-radius:999px;padding:4px 8px;font-size:12px;font-weight:700}
+.badge.zain{background:#dbeafe;color:#1d4ed8}
+.badge.asia{background:#fee2e2;color:#b91c1c}
+.badge.target{background:#fef3c7;color:#92400e}
+.target-item{display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid #e5e7eb}
+.target-item:last-child{border-bottom:none}
+.kpi{display:inline-block;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:999px;padding:4px 10px;margin:4px;font-size:12px}
+.sticky-bar{position:sticky;top:0;z-index:100;background:#f3f4f6;padding:6px 0}
+.upload-panel{display:none}
+.upload-panel.open{display:block}
+</style>
+</head>
+<body>
+
+<h1>📊 المرحلة 2 + 3 - التحليل المتكامل</h1>
+<div class="small">هذه النسخة تجمع ما بُني سابقًا: قراءة زين CDR وIMEI وآسيا CDR، اختيار الأهداف من أسماء الملفات، بناء Profiles، ثم تحليل العلاقات والتقاطع الزمني المكاني.</div>
+
+<div class="sticky-bar">
+  <div class="card" style="margin-top:0">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <b>شريط التحكم</b>
+        <div class="small">افتح قسم الرفع عند الحاجة، ثم أغلقه لتظهر النتائج بوضوح.</div>
+      </div>
+      <div class="row">
+        <button id="toggleUploadBtn" class="secondary">📂 فتح / إغلاق الرفع</button>
+        <button id="runBtn">تشغيل التحليل</button>
+        <button id="resetBtn" class="secondary">تصفير</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="uploadPanel" class="upload-panel">
+  <div class="card">
+    <h2>1) رفع الملفات</h2>
+
+    <div class="box"><h3>زين - CDR المكالمات</h3><input type="file" id="zainCdrFiles" accept=".xlsx,.xls" multiple></div>
+    <div class="box"><h3>زين - IMEI</h3><input type="file" id="zainImeiFiles" accept=".xlsx,.xls" multiple></div>
+    <div class="box"><h3>أبراج زين</h3><input type="file" id="zainTowerFiles" accept=".xlsx,.xls"></div>
+    <div class="box"><h3>آسيا سيل - CDR</h3><input type="file" id="asiaCdrFiles" accept=".xlsx,.xls" multiple></div>
+    <div class="box"><h3>أبراج آسيا 2G</h3><input type="file" id="asiaTower2gFiles" accept=".xlsx,.xls"></div>
+    <div class="box"><h3>أبراج آسيا 3G</h3><input type="file" id="asiaTower3gFiles" accept=".xlsx,.xls"></div>
+    <div class="box"><h3>أبراج آسيا 4G</h3><input type="file" id="asiaTower4gFiles" accept=".xlsx,.xls"></div>
+  </div>
+</div>
+
+<div class="card"><h2>2) الملفات المرفوعة</h2><div id="uploadedFilesBox" class="small">لا توجد ملفات بعد.</div></div>
+
+<div class="card">
+  <h2>3) اختيار الهدف / الأهداف</h2>
+  <div class="small">يعرض هذا القسم فقط الأرقام الأصلية المستخرجة من أسماء الملفات المرفوعة.</div>
+  <div id="targetSelector" class="scroll" style="margin-top:10px"><div class="small" style="padding:12px">لم يتم التعرف على أرقام من أسماء الملفات بعد.</div></div>
+  <div class="small" style="margin-top:8px">الأهداف المحددة: <span id="selectedTargetsText">لا يوجد</span></div>
+</div>
+
+<div class="card"><h2>4) منطق Split المعتمد لزين</h2><div class="small">• <b>Split = 1 أو 4</b> → المكالمة صادرة من الهدف، والموقع للهدف.<br>• <b>Split = 2 أو 3</b> → المكالمة واردة للهدف، والموقع للمتصل.<br>• في التقاطع المكاني نعتمد افتراضيًا على مواقع الهدف فقط من <b>1/4</b>.</div></div>
+<div class="card"><h2>5) الرسائل</h2><div id="messages"></div></div>
+<div class="card"><h2>6) الملخص العام</h2><div id="summary"></div></div>
+<div class="card"><h2>7) ملخص الأهداف المحددة</h2><div id="targetSummaryBox" class="small">لا يوجد هدف محدد بعد.</div></div>
+
+<div class="card"><h2>8) جدول الأرقام</h2><div class="scroll"><table><thead><tr><th>الرقم</th><th>الشركة</th><th>هدف؟</th><th>عدد الملفات</th><th>عدد الأحداث</th><th>عدد CDR</th><th>عدد IMEI</th><th>جهات الاتصال</th><th>المواقع</th><th>Site IDs</th><th>IMEI</th><th>أول ظهور</th><th>آخر ظهور</th></tr></thead><tbody id="numbersTbody"></tbody></table></div></div>
+
+<div class="card"><h2>9) جدول جهات الاتصال</h2><div class="scroll"><table><thead><tr><th>الرقم</th><th>الشركة</th><th>الهدف؟</th><th>عدد جهات الاتصال</th><th>أكثر 10 جهات</th></tr></thead><tbody id="contactsTbody"></tbody></table></div></div>
+
+<div class="card"><h2>10) المواقع الأكثر استخدامًا</h2><div class="scroll"><table><thead><tr><th>الرقم</th><th>الشركة</th><th>الهدف؟</th><th>أكثر 5 مواقع</th><th>أكثر 5 Site ID</th></tr></thead><tbody id="locationsTbody"></tbody></table></div></div>
+
+<div class="card"><h2>11) أول 10 Profiles بشكل جدول</h2><div class="scroll"><table><thead><tr><th>الرقم</th><th>الشركة</th><th>عدد الملفات</th><th>عدد الأحداث</th><th>عدد CDR</th><th>عدد IMEI</th><th>عدد جهات الاتصال</th><th>عدد المواقع</th><th>عدد Site ID</th><th>عدد IMEI الفريدة</th><th>أول ظهور</th><th>آخر ظهور</th></tr></thead><tbody id="profilesPreviewTbody"></tbody></table></div></div>
+
+<div class="card">
+  <h2>12) إعدادات تحليل العلاقات والتقاطع</h2>
+  <div class="row">
+    <label>الهدف للتحليل<select id="analysisTargetSelect"></select></label>
+    <label>فرق الزمن المسموح (دقائق)<input type="number" id="timeWindowMin" value="10" min="1" max="1440"></label>
+    <label>نوع الشركات<select id="companyFilter"><option value="all">الكل</option><option value="زين">زين فقط</option><option value="آسيا سيل">آسيا سيل فقط</option></select></label>
+    <label><input type="checkbox" id="targetOnlyZainOwned" checked> في زين: استخدم مواقع الهدف فقط (Split 1/4)</label>
+    <button id="runPhase3Btn" class="green">تشغيل المرحلة الثالثة</button>
+  </div>
+</div>
+
+<div class="card"><h2>13) علاقات الهدف</h2><div class="scroll"><table><thead><tr><th>الرقم الآخر</th><th>الشركة</th><th>عدد الاتصالات/الارتباط</th><th>عدد المواقع المشتركة</th><th>عدد Site ID المشتركة</th><th>أول وقت</th><th>آخر وقت</th></tr></thead><tbody id="relationsTbody"></tbody></table></div></div>
+
+<div class="card"><h2>14) التقاطع الزمني المكاني</h2><div class="small">يعرض الحالات التي ظهر فيها الهدف مع رقم آخر في نفس الموقع أو Site ID ضمن النافذة الزمنية المحددة.</div><div class="scroll"><table><thead><tr><th>الهدف</th><th>الرقم الآخر</th><th>شركة الآخر</th><th>الموقع المشترك</th><th>Site ID</th><th>وقت الهدف</th><th>وقت الآخر</th><th>فرق الدقائق</th></tr></thead><tbody id="intersectionTbody"></tbody></table></div></div>
+
+<script>
+let unifiedEvents = [];
+let extractedNumbers = new Map();
+let fileOwnerNumbers = new Map();
+let selectedTargets = new Set();
+let profiles = new Map();
+
+function msg(html, type=''){ document.getElementById('messages').innerHTML += `<div class="${type}">${html}</div>`; }
+function clearMessages(){ document.getElementById('messages').innerHTML = ''; }
+function onlyDigits(v){ return String(v ?? '').replace(/\D/g,''); }
+function displayPhone(v){ let s=onlyDigits(v); if(!s) return ''; if(s.startsWith('00964')) s=s.slice(5); else if(s.startsWith('964')) s=s.slice(3); if(s.startsWith('0') && s.length===11) s=s.slice(1); return s; }
+function isRealPhone(v){ return /^7\d{9}$/.test(displayPhone(v)); }
+function normalizeHeader(v){ return String(v ?? '').trim().replace(/\s+/g,'_').replace(/[()]/g,'').replace(/[\/\\-]+/g,'_').toUpperCase(); }
+function normalizeRow(row){ const out={}; Object.keys(row || {}).forEach(k=> out[normalizeHeader(k)] = row[k]); return out; }
+function parseMaybeDate(v){ if(v instanceof Date) return v; if(typeof v === 'number'){ const d = XLSX.SSF.parse_date_code(v); if(d) return new Date(d.y, d.m-1, d.d, d.H||0, d.M||0, d.S||0); } const s = String(v ?? '').trim(); if(!s) return null; const d = new Date(s); if(!isNaN(d)) return d; const m = s.match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})(?::(\d{2}))?/); if(m) return new Date(+m[3], +m[2]-1, +m[1], +m[4], +m[5], +(m[6]||0)); return null; }
+function parseMaybeFloat(v){ if(v===null||v===undefined||v==='') return null; const n = Number(String(v).trim()); return Number.isFinite(n) ? n : null; }
+function formatDateTime(dt){ if(!dt) return '-'; const y=dt.getFullYear(), m=String(dt.getMonth()+1).padStart(2,'0'), d=String(dt.getDate()).padStart(2,'0'), hh=String(dt.getHours()).padStart(2,'0'), mm=String(dt.getMinutes()).padStart(2,'0'); return `${y}-${m}-${d} ${hh}:${mm}`; }
+function getAny(row, keys){ for(const k of keys){ if(row[k]!==undefined && row[k]!==null && String(row[k]).trim()!=='') return row[k]; } return ''; }
+function fixAsiaCoords(lat, lon){ let a=parseMaybeFloat(lat), b=parseMaybeFloat(lon); if(a===null || b===null) return {lat:a, lon:b, flipped:false}; if(a>40 && b<35) return {lat:b, lon:a, flipped:true}; return {lat:a, lon:b, flipped:false}; }
+function extractNumberFromFileName(name){ const m=String(name||'').match(/07\d{9}|7\d{9}/); return m ? displayPhone(m[0]) : ''; }
+
+async function readSheetSmart(file, mode='generic'){
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf, {type:'array', cellDates:true});
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const rows2d = XLSX.utils.sheet_to_json(sheet, {header:1, defval:''});
+  if(mode === 'zain_cdr' || mode === 'zain_imei'){
+    const idx = findHeaderRowZain(rows2d, mode);
+    if(idx === -1) throw new Error(`تعذر العثور على صف العناوين الحقيقي في ملف زين: ${file.name}`);
+    const headers = rows2d[idx].map(normalizeHeader);
+    const dataRows = rows2d.slice(idx+1).filter(r => r.some(v => String(v ?? '').trim() !== ''));
+    return dataRows.map(r=>{ const obj={}; headers.forEach((h,i)=> obj[h]=r[i] ?? ''); return obj; });
+  }
+  const rows = XLSX.utils.sheet_to_json(sheet, {defval:''});
+  return rows.map(normalizeRow);
+}
+
+function findHeaderRowZain(rows2d, mode){
+  for(let i=0;i<Math.min(rows2d.length, 60);i++){
+    const row = (rows2d[i] || []).map(normalizeHeader);
+    if(mode === 'zain_cdr'){
+      const hasDate = row.includes('DATE');
+      const hasSplit = row.includes('SPLIT');
+      const hasNums = (row.includes('CALLING_NO') && row.includes('CALLED_NO')) || (row.includes('CALLING_NUMBER') && row.includes('CALLED_NUMBER'));
+      if(hasDate && hasSplit && hasNums) return i;
+    }
+    if(mode === 'zain_imei'){
+      const hasDate = row.includes('DATE');
+      const hasImei = row.includes('CALLING_IMEI') && row.includes('CALLED_IMEI');
+      const hasNums = (row.includes('CALLING_NO') && row.includes('CALLED_NO')) || (row.includes('CALLING_NUMBER') && row.includes('CALLED_NUMBER'));
+      if(hasDate && hasImei && hasNums) return i;
+    }
+  }
+  return -1;
+}
+
+function registerExtractedNumber(number, company, fileName){ const n = displayPhone(number); if(!isRealPhone(n)) return; if(!extractedNumbers.has(n)) extractedNumbers.set(n, {companies:new Set(), files:new Set()}); extractedNumbers.get(n).companies.add(company); extractedNumbers.get(n).files.add(fileName); }
+function registerFileOwnerNumber(number, company, fileName){ const n = displayPhone(number); if(!isRealPhone(n)) return; fileOwnerNumbers.set(n, {company, file:fileName}); }
+
+function processZainCdrRow(row, fileName){
+  const split = String(getAny(row, ['SPLIT']) || '').trim();
+  const calling = displayPhone(getAny(row, ['CALLING_NUMBER','CALLING_NO','CALLER_NUMBER','A_NUMBER','A_NO','CALLINGNUMBER']));
+  const called = displayPhone(getAny(row, ['CALLED_NUMBER','CALLED_NO','B_NUMBER','B_NO','CALLEDNUMBER']));
+  const date = parseMaybeDate(getAny(row, ['DATE','CALL_INITIAL_TIME','CALL_DATE','TIMESTAMP']));
+  const siteId = String(getAny(row, ['SITE_ID','SITEID','LAC_CELL_ID_ECGI','LAC_CELL_ID_ECGI_']) || '').trim();
+  const siteName = String(getAny(row, ['CALL_LOCATION','SITE_NAME','LOCATION']) || '').trim();
+  const lat = parseMaybeFloat(getAny(row, ['LAT','LATITUDE','SITE_LAT','Y']));
+  const lon = parseMaybeFloat(getAny(row, ['LONG','LON','LONGITUDE','SITE_LON','X']));
+  registerExtractedNumber(calling, 'زين', fileName); registerExtractedNumber(called, 'زين', fileName);
+  let number='', other='', direction='unknown', ownerRole='unknown';
+  if(split === '1' || split === '4'){ direction='outgoing'; ownerRole='target'; number = calling || called; other = called; }
+  else if(split === '2' || split === '3'){ direction='incoming'; ownerRole='caller'; number = calling; other = called; }
+  else { number = calling || called; other = called || calling; }
+  return {number:displayPhone(number), company:'زين', type:'cdr', subtype:'zain_cdr', date, siteId, siteName, lat, lon, sourceFile:fileName, split, direction, ownerRole, other:displayPhone(other), imei:''};
+}
+
+function processZainImeiRow(row, fileName){
+  const date = parseMaybeDate(getAny(row, ['DATE','TIMESTAMP']));
+  const calling = displayPhone(getAny(row, ['CALLING_NUMBER','CALLING_NO']));
+  const called  = displayPhone(getAny(row, ['CALLED_NUMBER','CALLED_NO']));
+  const callingImei = onlyDigits(getAny(row, ['CALLING_IMEI']));
+  const calledImei  = onlyDigits(getAny(row, ['CALLED_IMEI']));
+  registerExtractedNumber(calling, 'زين', fileName); registerExtractedNumber(called, 'زين', fileName);
+  return [
+    {number:calling, company:'زين', type:'imei', subtype:'zain_imei', date, siteId:'', siteName:'', lat:null, lon:null, sourceFile:fileName, split:'', direction:'', ownerRole:'target', other:called, imei:callingImei},
+    {number:called, company:'زين', type:'imei', subtype:'zain_imei', date, siteId:'', siteName:'', lat:null, lon:null, sourceFile:fileName, split:'', direction:'', ownerRole:'target', other:calling, imei:calledImei}
+  ].filter(ev => isRealPhone(ev.number));
+}
+
+function processAsiaCdrRow(row, fileName){
+  const caller = displayPhone(getAny(row, ['CALLER_NUMBER','CALLING_NUMBER','A_NUMBER']));
+  const called = displayPhone(getAny(row, ['CALLED_NUMBER','B_NUMBER']));
+  const number = caller || called;
+  const date = parseMaybeDate(getAny(row, ['CALL_INITIAL_TIME','DATE']));
+  const siteId = String(getAny(row, ['SITE_ID','SITEID']) || '').trim();
+  const siteName = String(getAny(row, ['SITE_NAME']) || '').trim();
+  const rawLat = getAny(row, ['LAT','LATITUDE','SITE_LAT','CELL_LAT','Y','LAT_Y']);
+  const rawLon = getAny(row, ['LONG','LON','LONGITUDE','SITE_LON','SITE_LONGITUDE','CELL_LON','X','LON_X']);
+  const fixed = fixAsiaCoords(rawLat, rawLon);
+  registerExtractedNumber(caller, 'آسيا سيل', fileName); registerExtractedNumber(called, 'آسيا سيل', fileName);
+  return {number:displayPhone(number), company:'آسيا سيل', type:'cdr', subtype:'asia_cdr', date, siteId, siteName, lat:fixed.lat, lon:fixed.lon, sourceFile:fileName, split:'', direction:'', ownerRole:'target', other:displayPhone(called), imei:'', asiaCoordsFlipped:fixed.flipped};
+}
+
+function isValidEvent(ev){ return !!(ev && ev.number && isRealPhone(ev.number)); }
+function ensureProfile(number, company='-'){
+  if(!profiles.has(number)) profiles.set(number, {number, company, sourceFiles:new Set(), events:[], contacts:new Map(), locations:new Map(), siteIds:new Map(), imeis:new Map(), first:null, last:null, counts:{total:0,cdr:0,imei:0,zainTargetOwned:0,zainCallerOwned:0,asiaFlipped:0}});
+  return profiles.get(number);
+}
+function incMap(mapObj, key){ if(key) mapObj.set(key, (mapObj.get(key) || 0) + 1); }
+
+function buildProfiles(){
+  profiles = new Map();
+  unifiedEvents.forEach(ev=>{
+    const p = ensureProfile(ev.number, ev.company);
+    p.sourceFiles.add(ev.sourceFile); p.events.push(ev); p.counts.total++;
+    if(ev.type === 'cdr') p.counts.cdr++;
+    if(ev.type === 'imei') p.counts.imei++;
+    if(ev.company === 'زين' && ev.subtype === 'zain_cdr'){ if(ev.ownerRole === 'target') p.counts.zainTargetOwned++; if(ev.ownerRole === 'caller') p.counts.zainCallerOwned++; }
+    if(ev.company === 'آسيا سيل' && ev.asiaCoordsFlipped) p.counts.asiaFlipped++;
+    if(ev.other && isRealPhone(ev.other) && ev.other !== ev.number) incMap(p.contacts, ev.other);
+    if(ev.siteName) incMap(p.locations, ev.siteName);
+    if(ev.siteId) incMap(p.siteIds, ev.siteId);
+    if(ev.imei) incMap(p.imeis, ev.imei);
+    if(ev.date){ if(!p.first || ev.date < p.first) p.first = ev.date; if(!p.last || ev.date > p.last) p.last = ev.date; }
+  });
+}
+
+function topEntries(mapObj, limit=5){ return [...mapObj.entries()].sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0])).slice(0, limit).map(([k,v]) => `${k} (${v})`); }
+
+function renderUploadedFiles(){
+  const groups = [['زين CDR', [...document.getElementById('zainCdrFiles').files]], ['زين IMEI', [...document.getElementById('zainImeiFiles').files]], ['أبراج زين', [...document.getElementById('zainTowerFiles').files]], ['آسيا CDR', [...document.getElementById('asiaCdrFiles').files]], ['أبراج آسيا 2G', [...document.getElementById('asiaTower2gFiles').files]], ['أبراج آسيا 3G', [...document.getElementById('asiaTower3gFiles').files]], ['أبراج آسيا 4G', [...document.getElementById('asiaTower4gFiles').files]]];
+  const box = document.getElementById('uploadedFilesBox'); let html = '';
+  groups.forEach(([label, files])=>{ if(files.length){ html += `<div style="margin-bottom:8px"><b>${label}:</b> `; html += files.map(f => `<span class="file-chip">${f.name}</span>`).join(''); html += `</div>`; } });
+  box.innerHTML = html || 'لا توجد ملفات بعد.';
+}
+
+function refreshAnalysisTargetSelect(){
+  const sel = document.getElementById('analysisTargetSelect');
+  const src = selectedTargets.size ? [...selectedTargets] : [...fileOwnerNumbers.keys()];
+  sel.innerHTML = src.map(n=>`<option value="${n}">${n}</option>`).join('');
+}
+
+function renderTargetSelector(){
+  const box = document.getElementById('targetSelector');
+  const arr = [...fileOwnerNumbers.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
+  if(!arr.length){ box.innerHTML = '<div class="small" style="padding:12px">لم يتم التعرف على أرقام من أسماء الملفات بعد.</div>'; document.getElementById('selectedTargetsText').textContent = 'لا يوجد'; refreshAnalysisTargetSelect(); return; }
+  box.innerHTML = arr.map(([num, meta])=>{ const badge = meta.company === 'زين' ? '<span class="badge zain">زين</span>' : '<span class="badge asia">آسيا سيل</span>'; const checked = selectedTargets.has(num) ? 'checked' : ''; return `<label class="target-item"><input type="checkbox" data-target-num="${num}" ${checked}><div style="flex:1"><div><b>${num}</b> ${badge}</div><div class="small">${meta.file}</div></div></label>`; }).join('');
+  box.querySelectorAll('input[type="checkbox"]').forEach(ch=>{ ch.addEventListener('change', e=>{ const n = e.target.getAttribute('data-target-num'); if(e.target.checked) selectedTargets.add(n); else selectedTargets.delete(n); updateSelectedTargetsText(); renderSummary(); renderTargetSummary(); renderNumbersTable(); renderContactsTable(); renderLocationsTable(); renderProfilesPreviewTable(); refreshAnalysisTargetSelect(); }); });
+  updateSelectedTargetsText(); refreshAnalysisTargetSelect();
+}
+function updateSelectedTargetsText(){ document.getElementById('selectedTargetsText').textContent = [...selectedTargets].join(' | ') || 'لا يوجد'; }
+
+function renderSummary(){
+  const zainCdr = unifiedEvents.filter(x => x.subtype === 'zain_cdr').length;
+  const zainImei = unifiedEvents.filter(x => x.subtype === 'zain_imei').length;
+  const asiaCdr = unifiedEvents.filter(x => x.subtype === 'asia_cdr').length;
+  const targetOwned = unifiedEvents.filter(x => x.company === 'زين' && x.ownerRole === 'target' && x.subtype === 'zain_cdr').length;
+  const callerOwned = unifiedEvents.filter(x => x.company === 'زين' && x.ownerRole === 'caller' && x.subtype === 'zain_cdr').length;
+  const asiaFlipped = unifiedEvents.filter(x => x.company === 'آسيا سيل' && x.asiaCoordsFlipped).length;
+  const uniqueNumbers = new Set(unifiedEvents.map(x => x.number)).size;
+  document.getElementById('summary').innerHTML = `<span class="kpi">عدد الأحداث الكلي: ${unifiedEvents.length}</span><span class="kpi">زين CDR: ${zainCdr}</span><span class="kpi">زين IMEI: ${zainImei}</span><span class="kpi">آسيا CDR: ${asiaCdr}</span><span class="kpi">عدد الأرقام الفريدة داخل البيانات: ${uniqueNumbers}</span><span class="kpi">الأرقام الأصلية من الملفات: ${fileOwnerNumbers.size}</span><span class="kpi">الأهداف المختارة: ${selectedTargets.size}</span><span class="kpi">زين Split 1/4: ${targetOwned}</span><span class="kpi">زين Split 2/3: ${callerOwned}</span><span class="kpi">إحداثيات آسيا المصححة: ${asiaFlipped}</span><span class="kpi">عدد Profiles: ${profiles.size}</span>`;
+}
+
+function renderTargetSummary(){
+  const box = document.getElementById('targetSummaryBox');
+  if(!selectedTargets.size){ box.innerHTML = 'لا يوجد هدف محدد بعد.'; return; }
+  const parts = [];
+  selectedTargets.forEach(num=>{ const p = profiles.get(num); if(!p){ parts.push(`<div class="warn">الرقم ${num} محدد كهدف لكنه غير موجود في النتائج الحالية.</div>`); return; } parts.push(`<div class="box"><div><span class="badge target">هدف</span> <b>${p.number}</b> — ${p.company}</div><div class="small" style="margin-top:6px">عدد الملفات: ${p.sourceFiles.size} | عدد الأحداث: ${p.counts.total} | CDR: ${p.counts.cdr} | IMEI: ${p.counts.imei} | جهات الاتصال: ${p.contacts.size} | المواقع: ${p.locations.size} | Site IDs: ${p.siteIds.size}</div><div class="small" style="margin-top:6px">أكثر جهات الاتصال: ${topEntries(p.contacts, 5).join(' | ') || 'لا يوجد'}</div><div class="small" style="margin-top:6px">أكثر المواقع: ${topEntries(p.locations, 5).join(' | ') || 'لا يوجد'}</div></div>`); });
+  box.innerHTML = parts.join('');
+}
+
+function renderNumbersTable(){ const tb = document.getElementById('numbersTbody'); const arr = [...profiles.values()].sort((a,b)=>(selectedTargets.has(b.number)?1:0) - (selectedTargets.has(a.number)?1:0) || b.counts.total - a.counts.total || a.number.localeCompare(b.number)); tb.innerHTML = arr.map(p=>`<tr><td>${p.number}</td><td>${p.company}</td><td>${selectedTargets.has(p.number) ? '<span class="badge target">نعم</span>' : '-'}</td><td>${p.sourceFiles.size}</td><td>${p.counts.total}</td><td>${p.counts.cdr}</td><td>${p.counts.imei}</td><td>${p.contacts.size}</td><td>${p.locations.size}</td><td>${p.siteIds.size}</td><td>${p.imeis.size}</td><td>${formatDateTime(p.first)}</td><td>${formatDateTime(p.last)}</td></tr>`).join(''); }
+function renderContactsTable(){ const tb = document.getElementById('contactsTbody'); const arr = [...profiles.values()].sort((a,b)=>(selectedTargets.has(b.number)?1:0) - (selectedTargets.has(a.number)?1:0) || b.contacts.size - a.contacts.size || a.number.localeCompare(b.number)); tb.innerHTML = arr.map(p=>`<tr><td>${p.number}</td><td>${p.company}</td><td>${selectedTargets.has(p.number) ? '<span class="badge target">نعم</span>' : '-'}</td><td>${p.contacts.size}</td><td>${topEntries(p.contacts, 10).join(' | ') || '-'}</td></tr>`).join(''); }
+function renderLocationsTable(){ const tb = document.getElementById('locationsTbody'); const arr = [...profiles.values()].sort((a,b)=>(selectedTargets.has(b.number)?1:0) - (selectedTargets.has(a.number)?1:0) || b.locations.size - a.locations.size || a.number.localeCompare(b.number)); tb.innerHTML = arr.map(p=>`<tr><td>${p.number}</td><td>${p.company}</td><td>${selectedTargets.has(p.number) ? '<span class="badge target">نعم</span>' : '-'}</td><td>${topEntries(p.locations, 5).join(' | ') || '-'}</td><td>${topEntries(p.siteIds, 5).join(' | ') || '-'}</td></tr>`).join(''); }
+function renderProfilesPreviewTable(){ const tb = document.getElementById('profilesPreviewTbody'); const arr = [...profiles.values()].sort((a,b)=>(selectedTargets.has(b.number)?1:0) - (selectedTargets.has(a.number)?1:0) || b.counts.total - a.counts.total || a.number.localeCompare(b.number)).slice(0,10); tb.innerHTML = arr.map(p=>`<tr><td>${p.number}</td><td>${p.company}</td><td>${p.sourceFiles.size}</td><td>${p.counts.total}</td><td>${p.counts.cdr}</td><td>${p.counts.imei}</td><td>${p.contacts.size}</td><td>${p.locations.size}</td><td>${p.siteIds.size}</td><td>${p.imeis.size}</td><td>${formatDateTime(p.first)}</td><td>${formatDateTime(p.last)}</td></tr>`).join(''); }
+
+function getAnalysisEventsForTarget(target){
+  const useOwned = document.getElementById('targetOnlyZainOwned').checked;
+  return unifiedEvents.filter(ev=>{
+    if(ev.number !== target) return false;
+    if(ev.type === 'cdr' && ev.company === 'زين' && useOwned && ev.ownerRole !== 'target') return false;
+    return true;
+  });
+}
+
+function runPhase3(){
+  const target = document.getElementById('analysisTargetSelect').value;
+  const windowMin = Number(document.getElementById('timeWindowMin').value || 10);
+  const companyFilter = document.getElementById('companyFilter').value;
+
+  const targetEvents = getAnalysisEventsForTarget(target).filter(ev=>ev.date);
+  const relMap = new Map();
+  targetEvents.forEach(ev=>{
+    const other = ev.other;
+    if(!other || !isRealPhone(other) || other===target) return;
+    const otherProfile = profiles.get(other);
+    if(companyFilter !== 'all' && otherProfile && otherProfile.company !== companyFilter) return;
+    if(!relMap.has(other)) relMap.set(other, {number:other, company:otherProfile?.company || '-', count:0, sharedLocations:new Set(), sharedSiteIds:new Set(), first:null, last:null});
+    const r = relMap.get(other); r.count++; if(ev.siteName) r.sharedLocations.add(ev.siteName); if(ev.siteId) r.sharedSiteIds.add(ev.siteId); if(ev.date){ if(!r.first || ev.date < r.first) r.first=ev.date; if(!r.last || ev.date > r.last) r.last=ev.date; }
+  });
+  const relationsRows = [...relMap.values()].sort((a,b)=>b.count-a.count || b.sharedSiteIds.size-a.sharedSiteIds.size || a.number.localeCompare(b.number));
+  document.getElementById('relationsTbody').innerHTML = relationsRows.map(r=>`<tr><td>${r.number}</td><td>${r.company}</td><td>${r.count}</td><td>${r.sharedLocations.size}</td><td>${r.sharedSiteIds.size}</td><td>${formatDateTime(r.first)}</td><td>${formatDateTime(r.last)}</td></tr>`).join('') || '<tr><td colspan="7">لا توجد علاقات للهدف وفق الشروط الحالية.</td></tr>';
+
+  const others = unifiedEvents.filter(ev=>{
+    if(ev.number === target) return false;
+    if(!ev.date) return false;
+    const p = profiles.get(ev.number);
+    if(companyFilter !== 'all' && p && p.company !== companyFilter) return false;
+    if(ev.company === 'زين' && document.getElementById('targetOnlyZainOwned').checked && ev.type === 'cdr' && ev.ownerRole !== 'target') return false;
+    return true;
+  });
+  const intersections = [];
+  targetEvents.forEach(te=>{
+    if(!te.date) return;
+    others.forEach(oe=>{
+      const sameSiteId = te.siteId && oe.siteId && te.siteId === oe.siteId;
+      const sameSiteName = te.siteName && oe.siteName && te.siteName === oe.siteName;
+      if(!(sameSiteId || sameSiteName)) return;
+      const diff = Math.abs(te.date - oe.date) / 60000;
+      if(diff > windowMin) return;
+      intersections.push({target, other:oe.number, company:oe.company, location:te.siteName || oe.siteName || '-', siteId:te.siteId || oe.siteId || '-', targetTime:te.date, otherTime:oe.date, diff});
+    });
+  });
+  intersections.sort((a,b)=>a.diff-b.diff || a.other.localeCompare(b.other));
+  document.getElementById('intersectionTbody').innerHTML = intersections.map(x=>`<tr><td>${x.target}</td><td>${x.other}</td><td>${x.company}</td><td>${x.location}</td><td>${x.siteId}</td><td>${formatDateTime(x.targetTime)}</td><td>${formatDateTime(x.otherTime)}</td><td>${x.diff.toFixed(1)}</td></tr>`).join('') || '<tr><td colspan="8">لا توجد حالات تقاطع ضمن النافذة الزمنية الحالية.</td></tr>';
+}
+
+function resetAll(){
+  unifiedEvents = []; extractedNumbers = new Map(); fileOwnerNumbers = new Map(); selectedTargets = new Set(); profiles = new Map();
+  document.getElementById('zainCdrFiles').value = ''; document.getElementById('zainImeiFiles').value = ''; document.getElementById('zainTowerFiles').value = ''; document.getElementById('asiaCdrFiles').value = ''; document.getElementById('asiaTower2gFiles').value = ''; document.getElementById('asiaTower3gFiles').value = ''; document.getElementById('asiaTower4gFiles').value = '';
+  clearMessages(); renderUploadedFiles(); renderTargetSelector();
+  document.getElementById('summary').innerHTML = ''; document.getElementById('targetSummaryBox').innerHTML = 'لا يوجد هدف محدد بعد.'; document.getElementById('numbersTbody').innerHTML = ''; document.getElementById('contactsTbody').innerHTML = ''; document.getElementById('locationsTbody').innerHTML = ''; document.getElementById('profilesPreviewTbody').innerHTML = ''; document.getElementById('relationsTbody').innerHTML = ''; document.getElementById('intersectionTbody').innerHTML = ''; document.getElementById('analysisTargetSelect').innerHTML='';
+}
+
+async function processFiles(){
+  unifiedEvents = []; extractedNumbers = new Map(); fileOwnerNumbers = new Map(); profiles = new Map(); clearMessages();
+  const zainCdrFiles = [...document.getElementById('zainCdrFiles').files];
+  const zainImeiFiles = [...document.getElementById('zainImeiFiles').files];
+  const asiaCdrFiles = [...document.getElementById('asiaCdrFiles').files];
+  renderUploadedFiles();
+  if(!zainCdrFiles.length && !zainImeiFiles.length && !asiaCdrFiles.length){ msg('يرجى رفع ملف واحد على الأقل من ملفات CDR أو IMEI.', 'error'); return; }
+  zainCdrFiles.forEach(file=>{ const num = extractNumberFromFileName(file.name); if(num) registerFileOwnerNumber(num, 'زين', file.name); });
+  zainImeiFiles.forEach(file=>{ const num = extractNumberFromFileName(file.name); if(num) registerFileOwnerNumber(num, 'زين', file.name); });
+  asiaCdrFiles.forEach(file=>{ const num = extractNumberFromFileName(file.name); if(num) registerFileOwnerNumber(num, 'آسيا سيل', file.name); });
+  try{
+    for(const file of zainCdrFiles){ const rows = await readSheetSmart(file, 'zain_cdr'); msg(`📂 زين CDR (${file.name}): ${rows.length} سجل`, 'warn'); for(const row of rows){ const ev = processZainCdrRow(row, file.name); if(isValidEvent(ev)) unifiedEvents.push(ev); } }
+    for(const file of zainImeiFiles){ const rows = await readSheetSmart(file, 'zain_imei'); msg(`📂 زين IMEI (${file.name}): ${rows.length} سجل`, 'warn'); for(const row of rows){ const items = processZainImeiRow(row, file.name); items.forEach(ev=>{ if(isValidEvent(ev)) unifiedEvents.push(ev); }); } }
+    for(const file of asiaCdrFiles){ const rows = await readSheetSmart(file, 'asia_cdr'); msg(`📂 آسيا CDR (${file.name}): ${rows.length} سجل`, 'warn'); for(const row of rows){ const ev = processAsiaCdrRow(row, file.name); if(isValidEvent(ev)) unifiedEvents.push(ev); } }
+    buildProfiles();
+    msg(`✅ تم بناء ${profiles.size} Profile من أصل ${unifiedEvents.length} حدث`, 'success');
+    renderTargetSelector(); renderSummary(); renderTargetSummary(); renderNumbersTable(); renderContactsTable(); renderLocationsTable(); renderProfilesPreviewTable(); refreshAnalysisTargetSelect();
+  }catch(err){ msg(`❌ خطأ أثناء المعالجة: ${err.message || err}`, 'error'); }
+}
+
+document.getElementById('toggleUploadBtn').addEventListener('click', ()=>{ document.getElementById('uploadPanel').classList.toggle('open'); });
+document.getElementById('runBtn').addEventListener('click', processFiles);
+document.getElementById('resetBtn').addEventListener('click', resetAll);
+document.getElementById('runPhase3Btn').addEventListener('click', runPhase3);
+['zainCdrFiles','zainImeiFiles','zainTowerFiles','asiaCdrFiles','asiaTower2gFiles','asiaTower3gFiles','asiaTower4gFiles'].forEach(id=>{ document.getElementById(id).addEventListener('change', renderUploadedFiles); });
+renderUploadedFiles(); renderTargetSelector(); refreshAnalysisTargetSelect();
+</script>
+
+</body>
+</html>
